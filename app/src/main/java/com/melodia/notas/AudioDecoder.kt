@@ -7,7 +7,11 @@ import android.media.MediaFormat
 import android.net.Uri
 import java.nio.ByteOrder
 
-class AudioData(val samples: FloatArray, val sampleRate: Int)
+class AudioData(val izq: FloatArray, val der: FloatArray, val sampleRate: Int) {
+    val samples: FloatArray by lazy {
+        FloatArray(izq.size) { (izq[it] + der[it]) / 2f }
+    }
+}
 
 object AudioDecoder {
     fun decode(context: Context, uri: Uri): AudioData {
@@ -36,7 +40,8 @@ object AudioDecoder {
         val info = MediaCodec.BufferInfo()
         var entradaFin = false
         var salidaFin = false
-        var out = FloatArray(sampleRate * 60)
+        var outL = FloatArray(sampleRate * 60)
+        var outR = FloatArray(sampleRate * 60)
         var n = 0
 
         while (!salidaFin) {
@@ -61,11 +66,16 @@ object AudioDecoder {
                 buf.limit(info.offset + info.size)
                 val shorts = buf.order(ByteOrder.nativeOrder()).asShortBuffer()
                 val frames = shorts.remaining() / canales
-                if (n + frames > out.size) out = out.copyOf(maxOf(out.size * 2, n + frames))
+                if (n + frames > outL.size) {
+                    val nuevo = maxOf(outL.size * 2, n + frames)
+                    outL = outL.copyOf(nuevo)
+                    outR = outR.copyOf(nuevo)
+                }
+                val cR = if (canales > 1) 1 else 0
                 for (f in 0 until frames) {
-                    var s = 0f
-                    for (c in 0 until canales) s += shorts.get(f * canales + c) / 32768f
-                    out[n++] = s / canales
+                    outL[n] = shorts.get(f * canales) / 32768f
+                    outR[n] = shorts.get(f * canales + cR) / 32768f
+                    n++
                 }
                 codec.releaseOutputBuffer(o, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) salidaFin = true
@@ -78,6 +88,6 @@ object AudioDecoder {
         codec.stop()
         codec.release()
         extractor.release()
-        return AudioData(out.copyOf(n), sampleRate)
+        return AudioData(outL.copyOf(n), outR.copyOf(n), sampleRate)
     }
 }
