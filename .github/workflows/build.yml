@@ -14,6 +14,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+      - name: Descargar modelo
+        run: |
+          mkdir -p app/src/main/assets
+          curl -L --fail -o app/src/main/assets/htdemucs_6s.onnx \
+            https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx
+          ls -l app/src/main/assets
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
