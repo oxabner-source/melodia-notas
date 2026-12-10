@@ -11,10 +11,25 @@ import androidx.activity.result.contract.ActivityResultContracts
 class MainActivity : ComponentActivity() {
     private lateinit var estado: TextView
 
-    private val selector = registerForActivityResult(
+        private val selector = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        estado.text = if (uri != null) "Archivo cargado:\n$uri" else "No se eligió archivo"
+        if (uri == null) {
+            estado.text = "No se eligió archivo"
+            return@registerForActivityResult
+        }
+        estado.text = "Decodificando..."
+        Thread {
+            val texto = try {
+                val a = AudioDecoder.decode(this, uri)
+                val seg = a.samples.size.toFloat() / a.sampleRate
+                "Audio listo\nDuración: %.1f s\nFrecuencia: %d Hz\nMuestras: %d"
+                    .format(seg, a.sampleRate, a.samples.size)
+            } catch (e: Exception) {
+                "Error: ${e.message}"
+            }
+            runOnUiThread { estado.text = texto }
+        }.start()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
