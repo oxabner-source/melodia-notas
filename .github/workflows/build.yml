@@ -14,11 +14,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - name: Descargar modelo
+      - name: Descargar modelos
         run: |
           mkdir -p app/src/main/assets
           curl -L --fail -o app/src/main/assets/htdemucs_6s.onnx \
             https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx
+          curl -L --fail -o app/src/main/assets/nmp.onnx \
+            https://huggingface.co/daserge/basic-pitch-onnx/resolve/main/nmp.onnx \
+          || curl -L --fail -o app/src/main/assets/nmp.onnx \
+            https://raw.githubusercontent.com/spotify/basic-pitch/main/basic_pitch/saved_models/icassp_2022/nmp.onnx
           ls -l app/src/main/assets
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
