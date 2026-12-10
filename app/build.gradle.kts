@@ -15,6 +15,10 @@ android {
         versionName = "0.1"
     }
 
+    androidResources {
+        noCompress += "onnx"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -27,4 +31,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
 }
