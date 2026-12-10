@@ -44,6 +44,18 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    private fun probarModelo() {
+        estado.text = "Cargando modelo (puede tardar)..."
+        Thread {
+            val texto = try {
+                SeparatorModel.probar(this)
+            } catch (e: Throwable) {
+                "Error: ${e.message}"
+            }
+            runOnUiThread { estado.text = texto }
+        }.start()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val capa = LinearLayout(this).apply {
@@ -54,14 +66,17 @@ class MainActivity : ComponentActivity() {
             text = "Cargar mp3 / mp4"
             setOnClickListener { selector.launch(arrayOf("audio/*", "video/mp4")) }
         }
+        val botonModelo = Button(this).apply {
+            text = "Probar modelo de separación"
+            setOnClickListener { probarModelo() }
+        }
         estado = TextView(this).apply {
             text = "Elige un archivo"
             setPadding(0, 48, 0, 0)
         }
-        val scroll = ScrollView(this).apply {
-            addView(estado)
-        }
+        val scroll = ScrollView(this).apply { addView(estado) }
         capa.addView(boton)
+        capa.addView(botonModelo)
         capa.addView(
             scroll,
             LinearLayout.LayoutParams(
