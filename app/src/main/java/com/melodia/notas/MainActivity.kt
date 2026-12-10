@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,7 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 class MainActivity : ComponentActivity() {
     private lateinit var estado: TextView
 
-        private val selector = registerForActivityResult(
+    private val selector = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri == null) {
@@ -22,10 +23,21 @@ class MainActivity : ComponentActivity() {
         Thread {
             val texto = try {
                 val a = AudioDecoder.decode(this, uri)
+                runOnUiThread { estado.text = "Analizando notas..." }
+                val notas = NoteDetector.detectar(a)
                 val seg = a.samples.size.toFloat() / a.sampleRate
-                "Audio listo\nDuración: %.1f s\nFrecuencia: %d Hz\nMuestras: %d"
-                    .format(seg, a.sampleRate, a.samples.size)
-            } catch (e: Exception) {
+                val sb = StringBuilder(
+                    "Duración: %.1f s\nNotas: %d\n\n".format(seg, notas.size)
+                )
+                for (n in notas.take(300)) {
+                    sb.append(
+                        "%s   %.2f s   (%.2f s)\n".format(
+                            NoteDetector.nombre(n.midi), n.inicio, n.duracion
+                        )
+                    )
+                }
+                sb.toString()
+            } catch (e: Throwable) {
                 "Error: ${e.message}"
             }
             runOnUiThread { estado.text = texto }
@@ -46,8 +58,16 @@ class MainActivity : ComponentActivity() {
             text = "Elige un archivo"
             setPadding(0, 48, 0, 0)
         }
+        val scroll = ScrollView(this).apply {
+            addView(estado)
+        }
         capa.addView(boton)
-        capa.addView(estado)
+        capa.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        )
         setContentView(capa)
     }
 }
