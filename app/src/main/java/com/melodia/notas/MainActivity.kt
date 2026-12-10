@@ -15,6 +15,8 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     private lateinit var estado: TextView
     private lateinit var panelPistas: LinearLayout
+    private lateinit var panelNotas: LinearLayout
+    private lateinit var detalle: TextView
     private var reproductor: MediaPlayer? = null
 
     private val selectorNotas = registerForActivityResult(
@@ -57,6 +59,8 @@ class MainActivity : ComponentActivity() {
             return@registerForActivityResult
         }
         panelPistas.removeAllViews()
+        panelNotas.removeAllViews()
+        detalle.text = ""
         detenerAudio()
         estado.text = "Decodificando..."
         Thread {
@@ -86,6 +90,53 @@ class MainActivity : ComponentActivity() {
             }
             runOnUiThread { estado.text = texto }
         }.start()
+    }
+
+    private fun transcribirPistas() {
+        val pistas = Separador.NOMBRES.map { it to File(filesDir, "pista_$it.wav") }
+        if (pistas.any { !it.second.exists() }) {
+            estado.text = "Primero toca 'Separar instrumentos'"
+            return
+        }
+        panelNotas.removeAllViews()
+        detalle.text = ""
+        estado.text = "Transcribiendo..."
+        Thread {
+            try {
+                val t0 = System.currentTimeMillis()
+                val res = Transcriptor.transcribirPistas(this, pistas) { nombre ->
+                    runOnUiThread { estado.text = "Transcribiendo: $nombre" }
+                }
+                val seg = (System.currentTimeMillis() - t0) / 1000f
+                val sb = StringBuilder("Transcripción lista en %.1f s\n\nNotas por pista:\n".format(seg))
+                for ((nombre, notas) in res) sb.append("$nombre: ${notas.size}\n")
+                sb.append("\nToca una pista para ver sus notas")
+                runOnUiThread {
+                    estado.text = sb.toString()
+                    for ((nombre, notas) in res) {
+                        val b = Button(this).apply {
+                            text = "♪ $nombre (${notas.size})"
+                            setOnClickListener { mostrarNotas(nombre, notas) }
+                        }
+                        panelNotas.addView(b)
+                    }
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { estado.text = "Error: ${e.message}" }
+            }
+        }.start()
+    }
+
+    private fun mostrarNotas(nombre: String, notas: List<Nota>) {
+        val sb = StringBuilder("$nombre: ${notas.size} notas\n\n")
+        for (n in notas.take(200)) {
+            sb.append(
+                "%s   %.2f s   (%.2f s)\n".format(
+                    NoteDetector.nombre(n.midi), n.inicio, n.duracion
+                )
+            )
+        }
+        detalle.text = sb.toString()
     }
 
     private fun agregarBoton(nombre: String, archivo: File) {
@@ -131,6 +182,10 @@ class MainActivity : ComponentActivity() {
             text = "Separar instrumentos"
             setOnClickListener { selectorSeparar.launch(arrayOf("audio/*", "video/mp4")) }
         }
+        val botonTranscribir = Button(this).apply {
+            text = "Transcribir pistas guardadas"
+            setOnClickListener { transcribirPistas() }
+        }
         val botonParar = Button(this).apply {
             text = "⏹ Parar audio"
             setOnClickListener { detenerAudio() }
@@ -139,18 +194,21 @@ class MainActivity : ComponentActivity() {
             text = "Elige una opción"
             setPadding(0, 48, 0, 24)
         }
-        panelPistas = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        panelPistas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panelNotas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        detalle = TextView(this).apply { setPadding(0, 24, 0, 24) }
         val contenido = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(estado)
+            addView(panelNotas)
+            addView(detalle)
             addView(panelPistas)
         }
         val scroll = ScrollView(this).apply { addView(contenido) }
 
         capa.addView(botonNotas)
         capa.addView(botonSeparar)
+        capa.addView(botonTranscribir)
         capa.addView(botonParar)
         capa.addView(
             scroll,
